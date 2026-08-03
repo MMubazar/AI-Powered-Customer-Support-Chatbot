@@ -1,0 +1,553 @@
+@import 'tailwindcss';
+
+/*
+  Helix console — "instrument cluster".
+
+  Two ideas carry the whole interface.
+
+  1. Custody colour is semantic, not decorative. Aqua always means the assistant
+     holds something; indigo always means a person does. Amber and red are
+     reserved for a breached SLA and a failure. Nothing else is coloured, which
+     is what makes a glance at the board readable.
+
+  2. Panels butt against each other on hairlines. Gutters are 1px rules produced
+     by a gap over a rule-coloured background, never whitespace — the layout
+     reads as one instrument rather than a scatter of cards. Radius stays at 2px
+     and there are no shadows anywhere.
+*/
+
+@theme {
+  /* ── Surfaces, darkest to lightest ─────────────────────────────────────── */
+  --color-ink-000: #07090c; /* page */
+  --color-ink-050: #0a0d12; /* sunken: scroll wells, inputs */
+  --color-ink-100: #0d1117; /* panel */
+  --color-ink-150: #11161e; /* panel header */
+  --color-ink-200: #151b24; /* row hover */
+  --color-ink-300: #1b2230; /* selected row, pressed */
+
+  --color-line: #212a36; /* every hairline and gutter */
+  --color-line-bright: #2e3947; /* focus, active border */
+
+  /* ── Text ──────────────────────────────────────────────────────────────── */
+  --color-text-hi: #e4e9f0;
+  --color-text-mid: #a3afbf;
+  --color-text-lo: #7d8a9c;
+  --color-text-dim: #58657a;
+
+  /* ── Custody: the load-bearing pair ────────────────────────────────────── */
+  --color-ai: #4de1c1;
+  --color-ai-dim: #1e3f3a;
+  --color-human: #7aa2f7;
+  --color-human-dim: #21304b;
+
+  /* ── Status ────────────────────────────────────────────────────────────── */
+  --color-ok: #52d67f;
+  --color-warn: #e8a33d;
+  --color-warn-dim: #3a2e18;
+  --color-crit: #f2545b;
+  --color-crit-dim: #3d1c20;
+  --color-violet: #c77dff;
+
+  /* ── Type ──────────────────────────────────────────────────────────────────
+     Loaded and self-hosted by next/font. The fallback stacks below are not
+     boilerplate: if the build cannot reach Google Fonts (an air-gapped CI, for
+     instance) the mono role still has to be genuinely monospaced with tabular
+     figures, because every number in this interface is set in it and columns of
+     figures must stay aligned. DejaVu and Liberation are present on essentially
+     every Linux image, which is why they are named explicitly. */
+  --font-display: var(--font-archivo), 'Archivo', 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --font-body: var(--font-plex-sans), 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'DejaVu Sans Mono', 'Liberation Mono',
+    'Menlo', 'Consolas', monospace;
+
+  --text-micro: 0.625rem; /* 10px — eyebrows, unit labels */
+  --text-tiny: 0.6875rem; /* 11px — table meta */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem; /* 13px — the console's body size */
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem; /* metric readouts */
+  --text-4xl: 3rem;
+
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+
+  /* ── The centring measures ─────────────────────────────────────────────────
+     Every surface centres against one of these two, so the product reads as a
+     centred instrument on a wide display rather than three things each
+     stretching to whatever width the monitor happens to be.
+
+     `app` is the console shell: 1440px keeps the three-pane conversations view
+     workable, and going narrower squeezes it. `auth` is deliberately tighter —
+     the sign-in page is a 26rem form beside a single 28rem column of prose, so
+     capping it at the console's width would leave a void between the two halves
+     rather than one block. It is sized to what the content actually needs. */
+  --container-app: 90rem;
+  --container-auth: 68rem;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ─── Base ────────────────────────────────────────────────────────────────────
+   Everything element-level goes inside `@layer base`.
+
+   This matters more than it looks: an unlayered rule beats every layered one
+   regardless of specificity, so a bare `input { border: … }` here would override
+   `className="border-transparent"` on every input in the app and there would be
+   no way to opt out. Layering keeps utilities winning, which is the whole
+   contract components rely on. */
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+
+  html {
+    color-scheme: dark;
+    background: var(--color-ink-000);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-ink-000);
+    color: var(--color-text-hi);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* The board is a fixed console: the page itself never scrolls, panels do. */
+    overflow: hidden;
+  }
+
+  /* The widget and auth pages are ordinary scrolling documents. */
+  body.scrollable {
+    overflow: auto;
+  }
+
+  ::selection {
+    background: var(--color-ai-dim);
+    color: var(--color-text-hi);
+  }
+
+  /* Visible focus everywhere, but only from the keyboard. */
+  :focus-visible {
+    outline: 1px solid var(--color-ai);
+    outline-offset: 1px;
+  }
+
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* ─── Scrollbars: part of the instrument, not the OS ────────────────────── */
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-bright) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-line);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 99px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-line-bright);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* ─── Type utilities ──────────────────────────────────────────────────────── */
+
+@utility eyebrow {
+  font-family: var(--font-display);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-lo);
+  line-height: 1;
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* Every number in the interface: tabular so columns of figures align and a
+   changing value does not shift the ones beside it. */
+@utility numeric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'zero' 1;
+  letter-spacing: -0.02em;
+}
+
+@utility mono-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-tiny);
+  letter-spacing: 0.01em;
+}
+
+/* ─── Structure ───────────────────────────────────────────────────────────── */
+
+/* The instrument-cluster trick: a rule-coloured background showing through 1px
+   gaps, so every gutter is a hairline instead of empty space. */
+@utility cluster {
+  background: var(--color-line);
+  display: grid;
+  gap: 1px;
+}
+
+@utility panel {
+  background: var(--color-ink-100);
+  min-width: 0;
+  min-height: 0;
+}
+
+@utility panel-header {
+  background: var(--color-ink-150);
+  border-bottom: 1px solid var(--color-line);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.875rem;
+  height: 2.375rem;
+  flex: none;
+}
+
+@utility well {
+  background: var(--color-ink-050);
+}
+
+/* ─── Motion ──────────────────────────────────────────────────────────────── */
+
+@keyframes helix-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes helix-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Live indicator. Deliberately slow — a fast blink reads as an alarm. */
+@keyframes helix-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 0 3px color-mix(in oklab, currentColor 12%, transparent);
+  }
+}
+
+@keyframes helix-caret {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes helix-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* Loading placeholders: a light band crosses the block. Same idea as the sweep
+   above, but neutral-coloured and full-width, because a skeleton is a shape the
+   interface does not know the contents of yet — not an operation in progress. */
+@keyframes helix-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes helix-typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@utility rise {
+  animation: helix-rise 0.34s var(--ease-out-quint) both;
+}
+
+@utility fade-in {
+  animation: helix-fade 0.24s ease-out both;
+}
+
+/* The page-load sequence moved to GSAP — see `Cluster` in components/motion.tsx.
+   It needs one timeline shared with the gutter sweep, and it has to survive a
+   panel whose contents swap when a request lands, neither of which a CSS
+   animation-delay chain can do. `rise` stays: the modals use it, and a dialog
+   that appears once has nothing to coordinate with. */
+
+@utility live-dot {
+  animation: helix-pulse 2.4s ease-in-out infinite;
+}
+
+@utility caret {
+  animation: helix-caret 1.1s steps(1) infinite;
+}
+
+/* Indeterminate progress on a hairline — used while the assistant is thinking. */
+@utility sweep {
+  position: relative;
+  overflow: hidden;
+}
+.sweep::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inline-size: 33%;
+  background: linear-gradient(90deg, transparent, var(--color-ai), transparent);
+  animation: helix-sweep 1.5s ease-in-out infinite;
+}
+
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-ink-200);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 10%,
+    color-mix(in oklab, var(--color-line-bright) 65%, transparent) 50%,
+    transparent 90%
+  );
+  animation: helix-shimmer 1.4s var(--ease-out-quint) infinite;
+}
+
+/* Reduced motion is honoured in three places and all three are needed: this block
+   for the CSS keyframes and transitions, Framer's `reducedMotion="user"` in
+   `MotionProvider` for the declarative animations, and a `useReducedMotion` check
+   in every component that builds a GSAP timeline. A GSAP tween writes inline
+   styles and is not affected by a stylesheet, so the media query alone would leave
+   the JavaScript animations running. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* These two are travelling gradients rather than fades: zeroing the duration
+     would park the band mid-element instead of removing it. */
+  .sweep::after,
+  .skeleton::after {
+    display: none;
+  }
+}
+
+/* ─── Form controls ───────────────────────────────────────────────────────── */
+
+@layer base {
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+    font-size: inherit;
+    color: var(--color-text-hi);
+    background: var(--color-ink-050);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    transition: border-color 0.12s ease;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-dim);
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: var(--color-line-bright);
+    outline: none;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 1px solid var(--color-ai);
+    outline-offset: -1px;
+    border-color: var(--color-ai);
+  }
+
+  input[aria-invalid='true'],
+  textarea[aria-invalid='true'] {
+    border-color: var(--color-crit);
+  }
+
+  /* Autofill in Chrome repaints the field white; this keeps it in the console. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-text-hi);
+    -webkit-box-shadow: 0 0 0 1000px var(--color-ink-050) inset;
+    caret-color: var(--color-text-hi);
+  }
+}
+
+/* ─── Prose (knowledge base articles) ─────────────────────────────────────── */
+
+@layer components {
+  .prose-helix {
+  color: var(--color-text-mid);
+  font-size: var(--text-base);
+  line-height: 1.65;
+  max-width: 68ch;
+  }
+  .prose-helix > * + * {
+  margin-top: 0.85em;
+  }
+  .prose-helix h1,
+  .prose-helix h2,
+  .prose-helix h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--color-text-hi);
+  letter-spacing: -0.01em;
+  margin-top: 1.6em;
+  }
+  .prose-helix h1 {
+  font-size: var(--text-xl);
+  }
+  .prose-helix h2 {
+  font-size: var(--text-lg);
+  }
+  .prose-helix h3 {
+  font-size: var(--text-base);
+  }
+  .prose-helix strong {
+  color: var(--color-text-hi);
+  font-weight: 600;
+  }
+  .prose-helix ol,
+  .prose-helix ul {
+  padding-left: 1.15rem;
+  }
+  .prose-helix ol {
+  list-style: decimal;
+  }
+  .prose-helix ul {
+  list-style: none;
+  }
+  /* A rule instead of a bullet — consistent with the hairline vocabulary. */
+  .prose-helix ul > li {
+  position: relative;
+  }
+  .prose-helix ul > li::before {
+  content: '';
+  position: absolute;
+  left: -1.15rem;
+  top: 0.7em;
+  width: 0.5rem;
+  height: 1px;
+  background: var(--color-line-bright);
+  }
+  .prose-helix li + li {
+  margin-top: 0.35em;
+  }
+  .prose-helix code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--color-ink-050);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xs);
+  padding: 0.05em 0.3em;
+  color: var(--color-ai);
+  }
+  .prose-helix pre {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  background: var(--color-ink-050);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+  overflow-x: auto;
+  }
+  .prose-helix pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-text-mid);
+  }
+  .prose-helix a {
+  color: var(--color-ai);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  }
+}
+
+/* ─── Accessibility helper ────────────────────────────────────────────────── */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

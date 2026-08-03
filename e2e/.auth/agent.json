@@ -1,0 +1,14 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:3100",
+      "localStorage": [
+        {
+          "name": "helix.refresh",
+          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YTY4ZjNhOTVjYTRlOWQzNWE2MTYzZjMiLCJ0eXAiOiJ1c2VyIiwib3JnIjoiNmE2OGYzYTg1Y2E0ZTlkMzVhNjE2M2ViIiwicm9sZSI6ImFnZW50IiwidHYiOjAsImp0aSI6ImdDWFUtaXgtMURiRnFSMnVHN1JnZWpLeiIsImlhdCI6MTc4NTI2MzA5OSwiZXhwIjoxNzg3ODU1MDk5LCJhdWQiOiJoZWxpeC1jb25zb2xlIiwiaXNzIjoiaGVsaXgtc3VwcG9ydCJ9.9toZqsKMBV-_WdtwLV7e4x-b3d3gud3YNs0j-ivYl5s"
+        }
+      ]
+    }
+  ]
+}
